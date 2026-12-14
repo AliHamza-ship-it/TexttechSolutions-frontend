@@ -58,6 +58,9 @@ jobs:
         if: env.AI_TOOL == 'gemini'
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          # Gemini CLI refuses to run unattended in a folder it does not "trust" (exit code 55). This folder is
+          # our own checked-out repo; the ticket text is only ever read as data from .github/ai/request.md.
+          GEMINI_CLI_TRUST_WORKSPACE: "true"
         run: |
           npx --yes @google/gemini-cli@latest --yolo --prompt "$(cat .github/ai/PROMPT.md)"
 
