@@ -24,7 +24,12 @@ export default function ResetPasswordPage() {
     const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ""));
     const searchParams = new URLSearchParams(window.location.search);
     const token = hashParams.get("access_token") || searchParams.get("access_token") || "";
+    const linkError = hashParams.get("error_description") || searchParams.get("error_description") || "";
+    if (linkError) {
+      setStatus({ ok: false, text: "This reset link has expired or was already used. Request a new one from 'Forgot password'." });
+    }
     setRecoveryToken(token);
+    if (token) window.history.replaceState(null, "", window.location.pathname);
   }, []);
 
   async function onSubmit(values: ResetInput) {

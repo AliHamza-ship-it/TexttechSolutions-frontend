@@ -9,3 +9,9 @@ playwright-report/
 test-results/
 npm-debug.log*
 .DS_Store
+
+tsconfig.tsbuildinfo
+next-env.d.ts
+.github/ai/request.md
+.github/ai/result.md
+ai.patch

@@ -1,0 +1,164 @@
+name: AI change request
+# Triggered by the backend when a ClickUp ticket in "Website Change Requests" is moved to "APPROVED FOR AI".
+on:
+  repository_dispatch:
+    types: [clickup-change-request]
+  workflow_dispatch:
+    inputs:
+      task_id: { description: "ClickUp task id", required: true }
+      name: { description: "Short title", required: true }
+      description: { description: "What to change", required: true }
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ai-change-${{ github.event.client_payload.task_id || inputs.task_id }}
+  cancel-in-progress: false
+
+env:
+  TASK_ID: ${{ github.event.client_payload.task_id || inputs.task_id }}
+  TASK_NAME: ${{ github.event.client_payload.name || inputs.name }}
+  TASK_DESC: ${{ github.event.client_payload.description || inputs.description }}
+  TASK_URL: ${{ github.event.client_payload.url || '' }}
+  AI_TOOL: ${{ vars.AI_TOOL || 'gemini' }}
+
+jobs:
+  # JOB 1: the AI edits code. Read-only token. The only secret it can see is its own API key.
+  edit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    outputs:
+      changed: ${{ steps.diff.outputs.changed }}
+    steps:
+      - name: Validate task id
+        run: |
+          [[ "$TASK_ID" =~ ^[A-Za-z0-9]{3,20}$ ]] || { echo "Bad task id"; exit 1; }
+
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Write the ticket to a file (never interpolated into a shell command)
+        run: |
+          mkdir -p .github/ai
+          {
+            printf '# %s\n\n' "$TASK_NAME"
+            printf '%s\n' "$TASK_DESC"
+          } > .github/ai/request.md
+
+      - name: Run Gemini CLI
+        if: env.AI_TOOL == 'gemini'
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          npx --yes @google/gemini-cli@latest --yolo --prompt "$(cat .github/ai/PROMPT.md)"
+
+      - name: Run Codex CLI
+        if: env.AI_TOOL == 'codex'
+        env:
+          CODEX_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: |
+          npx --yes @openai/codex@latest exec --full-auto "$(cat .github/ai/PROMPT.md)"
+
+      - name: Reject any change outside the allowed folders
+        id: diff
+        run: |
+          set +e
+          scripts/check-ai-diff.sh
+          code=$?
+          set -e
+          if [ "$code" = 3 ]; then echo "changed=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if [ "$code" != 0 ]; then exit "$code"; fi
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+          git add -A src public .github/ai/result.md 2>/dev/null || true
+          git diff --cached --binary -- src public > ai.patch
+          [ -s ai.patch ]
+
+      - name: Typecheck the AI's change
+        if: steps.diff.outputs.changed == 'true'
+        run: npm run typecheck
+
+      - uses: actions/upload-artifact@v4
+        if: steps.diff.outputs.changed == 'true'
+        with:
+          name: ai-patch
+          path: |
+            ai.patch
+            .github/ai/result.md
+          if-no-files-found: warn
+          include-hidden-files: true
+
+  # JOB 2: branch + pull request. Has write access but never runs the AI or any AI-written code.
+  open-pr:
+    needs: edit
+    if: needs.edit.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ai-patch
+          path: artifact
+
+      - name: Create branch, apply patch, open PR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BACKEND_URL: ${{ vars.BACKEND_URL }}
+          BACKEND_CALLBACK_SECRET: ${{ secrets.BACKEND_CALLBACK_SECRET }}
+        run: |
+          set -euo pipefail
+          BRANCH="ai/clickup-${TASK_ID}"
+          git config user.name "texttech-ai[bot]"
+          git config user.email "ai-bot@users.noreply.github.com"
+          git checkout -B "$BRANCH"
+          git apply --index artifact/ai.patch
+          # Re-check the paths on the exact patch we are about to commit.
+          if git diff --cached --name-only | grep -Ev '^(src/|public/)' | grep -q .; then echo "Patch touches blocked paths"; exit 1; fi
+          if git diff --cached --name-only | grep -E '^(src/app/api/|src/lib/auth|src/lib/bff|src/app/admin/|src/app/(login|register|verify-email|reset-password|forgot-password|account)/|src/components/ChangeRequestsPanel)' | grep -q .; then echo "Patch touches blocked paths"; exit 1; fi
+          git commit -m "AI: ${TASK_NAME}" -m "ClickUp: ${TASK_URL}"
+          git push --force-with-lease origin "$BRANCH"
+
+          SUMMARY="$(cat artifact/.github/ai/result.md 2>/dev/null || echo 'No summary written.')"
+          BODY="$(printf 'ClickUp ticket: %s\n\n### What the AI says it changed\n%s\n\n> Generated by %s. Review the diff and the Vercel preview before merging.\n' "$TASK_URL" "$SUMMARY" "$AI_TOOL")"
+          PR_URL="$(gh pr list --head "$BRANCH" --json url --jq '.[0].url' || true)"
+          if [ -z "$PR_URL" ]; then
+            PR_URL="$(gh pr create --base main --head "$BRANCH" --title "AI: ${TASK_NAME}" --body "$BODY")"
+          fi
+          echo "PR: $PR_URL"
+          if [ -n "${BACKEND_URL:-}" ]; then
+            curl -fsS -X POST "$BACKEND_URL/api/v1/integrations/clickup/ci-callback" \
+              -H "Content-Type: application/json" -H "X-Callback-Secret: $BACKEND_CALLBACK_SECRET" \
+              --data "$(jq -n --arg t "$TASK_ID" --arg u "$PR_URL" '{task_id:$t,stage:"pr_opened",pr_url:$u}')" || true
+          fi
+
+  report-failure:
+    needs: [edit, open-pr]
+    if: always() && (needs.edit.result == 'failure' || needs.open-pr.result == 'failure' || needs.edit.outputs.changed == 'false')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Tell ClickUp
+        env:
+          BACKEND_URL: ${{ vars.BACKEND_URL }}
+          BACKEND_CALLBACK_SECRET: ${{ secrets.BACKEND_CALLBACK_SECRET }}
+          EDIT_RESULT: ${{ needs.edit.result }}
+          CHANGED: ${{ needs.edit.outputs.changed }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          [ -n "${BACKEND_URL:-}" ] || exit 0
+          if [ "$EDIT_RESULT" = "success" ] && [ "$CHANGED" = "false" ]; then STAGE=no_change; MSG="The AI finished but changed nothing."; else STAGE=failed; MSG="See the workflow run."; fi
+          curl -fsS -X POST "$BACKEND_URL/api/v1/integrations/clickup/ci-callback" \
+            -H "Content-Type: application/json" -H "X-Callback-Secret: $BACKEND_CALLBACK_SECRET" \
+            --data "$(jq -n --arg t "$TASK_ID" --arg s "$STAGE" --arg m "$MSG" --arg u "$RUN_URL" '{task_id:$t,stage:$s,message:$m,pr_url:$u}')" || true

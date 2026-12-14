@@ -1,0 +1,26 @@
+name: AI change merged
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  notify:
+    if: github.event.pull_request.merged == true && startsWith(github.event.pull_request.head.ref, 'ai/clickup-')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Tell ClickUp it is merged (Vercel deploys main automatically)
+        env:
+          BACKEND_URL: ${{ vars.BACKEND_URL }}
+          BACKEND_CALLBACK_SECRET: ${{ secrets.BACKEND_CALLBACK_SECRET }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: |
+          [ -n "${BACKEND_URL:-}" ] || exit 0
+          TASK_ID="${HEAD_REF#ai/clickup-}"
+          curl -fsS -X POST "$BACKEND_URL/api/v1/integrations/clickup/ci-callback" \
+            -H "Content-Type: application/json" -H "X-Callback-Secret: $BACKEND_CALLBACK_SECRET" \
+            --data "$(jq -n --arg t "$TASK_ID" --arg u "$PR_URL" '{task_id:$t,stage:"merged",pr_url:$u}')"

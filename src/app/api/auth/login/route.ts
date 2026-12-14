@@ -1,26 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
-import { applySessionCookies, getBackendUrl } from "@/lib/bff";
+import { applySessionCookies, callBackend, readJson } from "@/lib/bff";
 
 export async function POST(req: NextRequest) {
-  const body = await req.json();
-  const res = await fetch(`${getBackendUrl()}/api/v1/auth/login`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  const data = await res.json().catch(() => ({ detail: "Login failed." }));
-  if (!res.ok) {
-    return NextResponse.json(data, { status: res.status });
-  }
-  const response = NextResponse.json(
-    { user: data.user, message: data.message },
-    { status: 200 }
+  const body = await readJson(req);
+  const r = await callBackend(
+    "/api/v1/auth/login",
+    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) },
+    "Sign in failed."
   );
-  applySessionCookies(
-    response,
-    data.access_token || "",
-    data.refresh_token || "",
-    data.csrf_token || ""
-  );
+  if (!r.ok) return NextResponse.json(r.data, { status: r.status });
+  const d = r.data as { user?: unknown; message?: string; access_token?: string; refresh_token?: string; csrf_token?: string };
+  const response = NextResponse.json({ user: d.user, message: d.message }, { status: 200 });
+  applySessionCookies(response, d.access_token || "", d.refresh_token || "", d.csrf_token || "");
   return response;
 }

@@ -23,6 +23,15 @@ export interface BlogPostItem {
   body_html: string;
 }
 
+const CATEGORY_DESCRIPTIONS: Record<string, string> = {
+  "ai-automation": "WhatsApp automation, chatbots, voicebots and workflows that save businesses time.",
+  "websites-software": "Web development pricing, business websites, and custom software.",
+  "language-ai-nlp": "Sindhi, Urdu, Punjabi, Saraiki, and Dhatki NLP research and corpora.",
+  "business-optimization": "Operational systems, fuel station management, and margin protection.",
+  "case-studies-updates": "Company updates and project case studies.",
+  sustainability: "Sustainable business and digital efficiency.",
+};
+
 const CATEGORIES = [
   { slug: "all", name: "All", href: "/blog/" },
   { slug: "ai-automation", name: "AI Automation", href: "/blog/category/ai-automation/" },
@@ -80,8 +89,10 @@ export function BlogIndexView({ activeCategory = "all" }: { activeCategory?: str
               : activeCatMeta?.name || activeCategory}
           </h1>
           <p className="tt-ld">
-            Practical writing on business websites, WhatsApp and AI automation, operational
-            software, and building language technology for Sindhi, Urdu and regional languages.
+            {activeCategory === "all"
+              ? "Practical writing on business websites, WhatsApp and AI automation, operational software, and building language technology for Sindhi, Urdu and regional languages."
+              : CATEGORY_DESCRIPTIONS[activeCategory] ||
+                "Practical writing on business websites, WhatsApp and AI automation, operational software, and building language technology for Sindhi, Urdu and regional languages."}
           </p>
           {heroSvg && (
             <div

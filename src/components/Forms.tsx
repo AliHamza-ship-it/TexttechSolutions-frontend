@@ -16,6 +16,21 @@ type ProjectInput = z.infer<typeof projectSchema>;
 type FeedbackInput = z.infer<typeof feedbackSchema>;
 type WaitlistInput = z.infer<typeof waitlistSchema>;
 
+function FormMessage({ msg }: { msg: { ok: boolean; text: string } }) {
+  const ref = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    ref.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, [msg]);
+  return (
+    <div ref={ref} role={msg.ok ? "status" : "alert"} className={`tt-alert tt-alert--pop ${msg.ok ? "tt-alert--ok" : "tt-alert--err"}`}>
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+        {msg.ok ? <path d="M20 6 9 17l-5-5" /> : <path d="M12 8v5M12 17h.01M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" />}
+      </svg>
+      <span>{msg.text}</span>
+    </div>
+  );
+}
+
 export function ContactForm({ sourcePage = "/contact/" }: { sourcePage?: string }) {
   const [serverMsg, setServerMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const {
@@ -99,7 +114,7 @@ export function ContactForm({ sourcePage = "/contact/" }: { sourcePage?: string 
         {isSubmitting ? "Sending..." : "Send message"}
       </button>
       {serverMsg && (
-        <div className={`tt-alert ${serverMsg.ok ? "tt-alert--ok" : "tt-alert--err"}`}>{serverMsg.text}</div>
+        <FormMessage msg={serverMsg} />
       )}
     </form>
   );
@@ -309,7 +324,7 @@ export function ProjectForm() {
         {isSubmitting ? "Submitting..." : "Send project request"}
       </button>
       {serverMsg && (
-        <div className={`tt-alert ${serverMsg.ok ? "tt-alert--ok" : "tt-alert--err"}`}>{serverMsg.text}</div>
+        <FormMessage msg={serverMsg} />
       )}
     </form>
   );
@@ -414,7 +429,7 @@ export function FeedbackForm() {
         {isSubmitting ? "Sending..." : "Submit feedback"}
       </button>
       {serverMsg && (
-        <div className={`tt-alert ${serverMsg.ok ? "tt-alert--ok" : "tt-alert--err"}`}>{serverMsg.text}</div>
+        <FormMessage msg={serverMsg} />
       )}
     </form>
   );
@@ -517,7 +532,7 @@ export function ProductWaitlistForm({ productSlug }: { productSlug: "an1-crm" | 
         {isSubmitting ? "Submitting..." : productSlug === "an1-crm" ? "Request early access" : "Request beta invite"}
       </button>
       {serverMsg && (
-        <div className={`tt-alert ${serverMsg.ok ? "tt-alert--ok" : "tt-alert--err"}`}>{serverMsg.text}</div>
+        <FormMessage msg={serverMsg} />
       )}
     </form>
   );

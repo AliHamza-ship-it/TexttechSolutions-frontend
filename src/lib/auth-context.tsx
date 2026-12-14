@@ -28,13 +28,13 @@ const AuthContext = createContext<AuthContextValue>({
 });
 
 async function fetchMe(): Promise<AuthUser | null> {
-  const res = await fetch("/api/auth/me", {
+  const res = await fetch("/api/auth/me?soft=1", {
     method: "GET",
     credentials: "include",
     cache: "no-store",
   });
   if (!res.ok) return null;
-  return (await res.json()) as AuthUser;
+  return ((await res.json()) as AuthUser | null) ?? null;
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {

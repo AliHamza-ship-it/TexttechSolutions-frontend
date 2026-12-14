@@ -6,12 +6,13 @@ import { Header } from "@/components/Header";
 import { NewsletterSection } from "@/components/NewsletterSection";
 import { Footer } from "@/components/Footer";
 import { WhatsAppFloat } from "@/components/WhatsAppFloat";
-import { GenieAssistant } from "@/components/GenieAssistant";
+import { PageChrome } from "@/components/PageChrome";
+import { LazyGenie } from "@/components/LazyGenie";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
-const manrope = Manrope({ subsets: ["latin"], variable: "--font-manrope" });
-const jetbrains = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains" });
-const notoArabic = Noto_Naskh_Arabic({ subsets: ["arabic"], weight: ["400", "700"], variable: "--font-arabic" });
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
+const manrope = Manrope({ subsets: ["latin"], variable: "--font-manrope", display: "swap" });
+const jetbrains = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains", display: "swap", preload: false });
+const notoArabic = Noto_Naskh_Arabic({ subsets: ["arabic"], weight: ["400", "700"], variable: "--font-arabic", display: "swap", preload: false });
 
 export const metadata: Metadata = {
   title: {
@@ -33,14 +34,22 @@ export const metadata: Metadata = {
   },
 };
 
+// Runs before first paint: marks the page as JS-enabled and shows the logo veil immediately.
+const BOOT = `(function(){var r=document.documentElement;r.classList.add('tt-js');try{if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){r.classList.add('tt-rm');return}}catch(e){}r.classList.add('tt-first')})();`;
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html
       lang="en"
       className={`${inter.variable} ${manrope.variable} ${jetbrains.variable} ${notoArabic.variable}`}
+      suppressHydrationWarning
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: BOOT }} />
+      </head>
       <body className="elementor-kit-6">
         <Providers>
+          <PageChrome />
           <a className="tt-skip" href="#content">
             Skip to content
           </a>
@@ -49,7 +58,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <NewsletterSection />
           <Footer />
           <WhatsAppFloat />
-          <GenieAssistant />
+          <LazyGenie />
         </Providers>
       </body>
     </html>

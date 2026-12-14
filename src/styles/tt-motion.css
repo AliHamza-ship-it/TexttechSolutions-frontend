@@ -1,0 +1,48 @@
+/* === tt-motion.css — scroll line, word-by-word headings, counters === */
+
+/* scroll progress line that sits above the navbar and fills to the end of the page */
+#tt-progress{position:fixed;left:0;right:0;top:0;height:3px;z-index:10001;pointer-events:none;background:transparent}
+#tt-progress .tt-progress__bar{height:100%;width:100%;transform:scaleX(0);transform-origin:left center;background:linear-gradient(90deg,var(--tt-primary),var(--tt-cyan));box-shadow:0 0 12px rgba(34,211,238,.55);will-change:transform;transition:transform .08s linear}
+.tt-first #tt-progress,.tt-entering #tt-progress{opacity:0}
+
+/* hero art host used by the secondary-page heroes */
+.tt-ha-host{position:relative}
+
+/* word-by-word masked heading reveal */
+.tt-js:not(.tt-rm) .tt-reveal.tt-sw:not(.tt-in){transform:none}
+.tt-js:not(.tt-rm) .tt-reveal.tt-sw.tt-in:not(.tt-settled){transform:none;transition:opacity .35s var(--tt-ease)}
+.tt-js:not(.tt-rm) .tt-sw .tt-wm{display:inline-block;overflow:hidden;vertical-align:top;padding-bottom:.16em;margin-bottom:-.16em}
+.tt-js:not(.tt-rm) .tt-sw .tt-wi{display:inline-block;transform:translate3d(0,112%,0);opacity:0;letter-spacing:-.075em;will-change:transform}
+.tt-js:not(.tt-rm) .tt-sw:not(.tt-in){word-spacing:-.32em}
+.tt-js:not(.tt-rm) .tt-sw.tt-in{word-spacing:0;transition:word-spacing 1.1s cubic-bezier(.16,1,.3,1) .1s}
+.tt-js:not(.tt-rm) .tt-sw.tt-in .tt-wi{transform:none;opacity:1;letter-spacing:inherit;
+  transition:transform .95s cubic-bezier(.16,1,.3,1) calc(var(--i) * 70ms),
+             letter-spacing 1.2s cubic-bezier(.16,1,.3,1) calc(var(--i) * 70ms),
+             opacity .55s ease calc(var(--i) * 70ms)}
+
+/* richer fade-up (original 24px) with a soft blur-in, scroll up or down */
+.tt-js:not(.tt-rm) .tt-reveal:not(.tt-sw):not(.tt-in),.tt-js:not(.tt-rm) .tt-stagger:not(.tt-in)>*{filter:blur(3px)}
+.tt-reveal.tt-in:not(.tt-settled):not(.tt-sw),.tt-stagger.tt-in:not(.tt-settled)>*{filter:none;transition:opacity .85s var(--tt-ease),transform .85s var(--tt-ease),filter .85s var(--tt-ease)}
+
+/* counters should not jump width while they count */
+[data-tt-count]{font-variant-numeric:tabular-nums}
+
+/* no-JS / reduced-motion: always visible */
+html:not(.tt-js) .tt-reveal,html:not(.tt-js) .tt-stagger>*,.tt-rm .tt-reveal,.tt-rm .tt-stagger>*{opacity:1!important;transform:none!important;filter:none!important}
+.tt-rm .tt-sw .tt-wi{transform:none!important;opacity:1!important;letter-spacing:inherit!important}
+
+/* keep fixed header below the progress line */
+.tt-header{top:0}
+
+/* form feedback: spinner while sending + animated result card */
+.tt-btn:disabled{cursor:progress;opacity:.85;position:relative}
+.tt-btn:disabled::after{content:"";width:14px;height:14px;margin-left:10px;border-radius:50%;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;display:inline-block;vertical-align:-2px;animation:ttSpin .7s linear infinite}
+.tt-alert--pop{display:flex;gap:10px;align-items:flex-start;animation:ttPop .5s var(--tt-ease) both;margin-top:16px}
+.tt-alert--pop svg{flex:none;margin-top:2px}
+@keyframes ttPop{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
+
+/* native <button class="tt-btn"> (contact, project, login, register forms) — same look as the site's blue buttons */
+button.tt-btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;background:var(--tt-primary);color:#fff;border:1px solid var(--tt-primary);border-radius:var(--tt-r-md,12px);padding:14px 24px;font:600 15px/1.2 var(--tt-sans,Inter,sans-serif);cursor:pointer;transition:background .2s var(--tt-ease),transform .2s var(--tt-ease),box-shadow .2s var(--tt-ease)}
+button.tt-btn:hover:not(:disabled){background:var(--tt-primary-hover);border-color:var(--tt-primary-hover);transform:translateY(-1px);box-shadow:0 8px 20px rgba(37,99,235,.28)}
+button.tt-btn:active:not(:disabled){transform:none}
+button.tt-btn:focus-visible{outline:3px solid rgba(34,211,238,.55);outline-offset:2px}

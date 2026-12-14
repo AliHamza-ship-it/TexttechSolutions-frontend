@@ -3,8 +3,9 @@
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
+import ChangeRequestsPanel from "@/components/ChangeRequestsPanel";
 
-type AdminTab = "enquiries" | "subscribers" | "users" | "blog" | "emails";
+type AdminTab = "enquiries" | "changes" | "subscribers" | "users" | "blog" | "emails";
 
 export default function AdminDashboardPage() {
   const router = useRouter();
@@ -136,7 +137,7 @@ export default function AdminDashboardPage() {
         {feedback && <div className="tt-alert tt-alert--ok">{feedback}</div>}
 
         <div className="tt-tabs">
-          {(["enquiries", "subscribers", "users", "blog", "emails"] as AdminTab[]).map((t) => (
+          {(["enquiries", "changes", "subscribers", "users", "blog", "emails"] as AdminTab[]).map((t) => (
             <button
               key={t}
               type="button"
@@ -145,6 +146,8 @@ export default function AdminDashboardPage() {
             >
               {t === "enquiries"
                 ? "Enquiries"
+                : t === "changes"
+                ? "Website Changes"
                 : t === "subscribers"
                 ? "Newsletter"
                 : t === "users"
@@ -201,6 +204,8 @@ export default function AdminDashboardPage() {
             </table>
           </div>
         )}
+
+        {tab === "changes" && <ChangeRequestsPanel />}
 
         {tab === "subscribers" && (
           <div className="tt-table-wrap">
