@@ -85,12 +85,29 @@ button.tt-btn:focus-visible{outline:3px solid rgba(34,211,238,.55);outline-offse
    (otherwise :hover / :focus-within keep it open on the page you navigated to) */
 @media (min-width:961px){.tt-dd.tt-hush>.tt-dd-m{opacity:0!important;visibility:hidden!important;pointer-events:none!important;transition:none!important}}
 
-/* ===== hero art as a draggable 3D object (see HeroOrbit.tsx) ===== */
-.tt-hero-vis.tt-3d{perspective:1500px;perspective-origin:50% 50%;cursor:grab;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+/* ===== hero art as a real 3D object that follows the pointer + scroll (see HeroOrbit.tsx) ===== */
+.tt-hero-vis.tt-3d{perspective:900px;perspective-origin:50% 46%;cursor:grab;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;isolation:isolate}
 .tt-hero-vis.tt-3d.tt-grab{cursor:grabbing}
-.tt-orbit{position:relative;transform-style:preserve-3d;transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));will-change:transform}
-.tt-orbit>svg{display:block;width:100%;height:auto;overflow:visible}
-.tt-orbit>svg.tt-layer{position:absolute;left:0;top:0;pointer-events:none;transform:translateZ(calc(var(--z,0px) * var(--zk,1)))}
+/* stage: pointer + scroll pose (JS keeps these vars smooth) */
+.tt-orbit{position:relative;z-index:1;transform-style:preserve-3d;transform:translate3d(var(--osx,0px),var(--osy,0px),0) scale(var(--osz,1)) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));will-change:transform}
+/* inner layer: slow ambient float, so the scene is always alive without extra JS frames */
+.tt-orbit-in{position:relative;transform-style:preserve-3d;animation:ttOrbitIdle 18s ease-in-out infinite;will-change:transform}
+.tt-orbit-in>svg{display:block;width:100%;height:auto;overflow:visible}
+.tt-orbit-in>svg.tt-layer{position:absolute;left:0;top:0;pointer-events:none;transform:translateZ(calc(var(--z,0px) * var(--zk,1)))}
+@keyframes ttOrbitIdle{
+  0%,100%{transform:translate3d(0,0,0) rotateX(0deg) rotateY(0deg)}
+  25%{transform:translate3d(0,-4px,0) rotateX(1.5deg) rotateY(-1.7deg)}
+  50%{transform:translate3d(0,-6px,0) rotateX(0deg) rotateY(0deg)}
+  75%{transform:translate3d(0,-3px,0) rotateX(-1.3deg) rotateY(1.5deg)}
+}
+/* the whole hero responds to the pointer: light + grid drift the other way, so the art reads as 3D */
+.tt-hero.tt-hero--live::before{transform:translate3d(calc(var(--tt-mx,0) * 12px),calc(var(--tt-my,0) * 9px),0)}
+.tt-hero.tt-hero--live::after{transform:translate3d(calc(var(--tt-mx,0) * -7px),calc(var(--tt-my,0) * -6px),0)}
+.tt-hero-vis.tt-3d::before{content:"";position:absolute;left:-16%;right:-16%;top:-14%;bottom:-14%;z-index:0;pointer-events:none;background:radial-gradient(42% 42% at calc(50% + var(--tt-mx,0) * 21%) calc(50% + var(--tt-my,0) * 21%),rgba(34,211,238,.17),rgba(37,99,235,.10) 46%,transparent 72%);filter:blur(7px);opacity:.85;transition:opacity .5s var(--tt-ease)}
 /* while it is being moved, the art may swing over the headline instead of being tucked behind it */
-.tt-hero.tt-orbiting .tt-hero-art{position:relative;z-index:6}
-.tt-hero.tt-orbiting .tt-hero-copy{position:relative;z-index:1}
+.tt-hero.tt-orbiting .tt-hero-art{position:relative;z-index:1}
+.tt-hero.tt-orbiting .tt-hero-copy{position:relative;z-index:2}
+/* reduced motion: no ambient float, no live hero */
+.tt-rm .tt-orbit-in{animation:none}
+.tt-rm .tt-hero-vis.tt-3d::before{display:none}
+.tt-rm .tt-hero.tt-hero--live::before,.tt-rm .tt-hero.tt-hero--live::after{transform:none}
