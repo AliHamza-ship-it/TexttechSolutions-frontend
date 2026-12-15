@@ -80,3 +80,17 @@ button.tt-btn:focus-visible{outline:3px solid rgba(34,211,238,.55);outline-offse
 /* 5) footer logo: light grey-blue like the original */
 .tt-flogo,.tt-footer .tt-flogo{color:#A5B4CC}
 .tt-footer .tt-flogo .tt-lg{height:48px;width:auto}
+
+/* nav dropdowns: a menu that was just used stays closed until the pointer leaves it
+   (otherwise :hover / :focus-within keep it open on the page you navigated to) */
+@media (min-width:961px){.tt-dd.tt-hush>.tt-dd-m{opacity:0!important;visibility:hidden!important;pointer-events:none!important;transition:none!important}}
+
+/* ===== hero art as a draggable 3D object (see HeroOrbit.tsx) ===== */
+.tt-hero-vis.tt-3d{perspective:1500px;perspective-origin:50% 50%;cursor:grab;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.tt-hero-vis.tt-3d.tt-grab{cursor:grabbing}
+.tt-orbit{position:relative;transform-style:preserve-3d;transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));will-change:transform}
+.tt-orbit>svg{display:block;width:100%;height:auto;overflow:visible}
+.tt-orbit>svg.tt-layer{position:absolute;left:0;top:0;pointer-events:none;transform:translateZ(calc(var(--z,0px) * var(--zk,1)))}
+/* while it is being moved, the art may swing over the headline instead of being tucked behind it */
+.tt-hero.tt-orbiting .tt-hero-art{position:relative;z-index:6}
+.tt-hero.tt-orbiting .tt-hero-copy{position:relative;z-index:1}

@@ -24,6 +24,22 @@ export function Header() {
   const { user, setUserImmediate } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [openDd, setOpenDd] = useState<string | null>(null);
+  // menu that was just used (item clicked / page changed): kept hidden until the pointer leaves it,
+  // so it does not stay open through hover or :focus-within after you land on the new page
+  const [hushDd, setHushDd] = useState<string | null>(null);
+
+  const ddProps = (key: string) => ({
+    className: `tt-dd${openDd === key ? " tt-open" : ""}${hushDd === key ? " tt-hush" : ""}`,
+    "data-dd": key,
+    onMouseLeave: (e: React.MouseEvent<HTMLDivElement>) => {
+      setHushDd((h) => (h === key ? null : h));
+      if (!window.matchMedia("(hover: hover)").matches) return;
+      setOpenDd((o) => (o === key ? null : o));
+      const a = document.activeElement as HTMLElement | null;
+      // a link/button focused by a mouse click keeps :focus-within alive; release it. Keyboard focus stays.
+      if (a && e.currentTarget.contains(a) && !a.matches(":focus-visible")) a.blur();
+    },
+  });
 
   async function handleSignOut() {
     await fetch("/api/auth/logout", { method: "POST", credentials: "include" }).catch(() => {});
@@ -45,12 +61,17 @@ export function Header() {
   useEffect(() => {
     setMobileOpen(false);
     setOpenDd(null);
+    const a = document.activeElement as HTMLElement | null;
+    if (a && a.closest?.(".tt-dd")) a.blur(); // page changed: drop focus so :focus-within can't keep a menu open
   }, [pathname]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setMobileOpen(false);
+        const a = document.activeElement as HTMLElement | null;
+        const dd = a?.closest?.<HTMLElement>(".tt-dd");
+        if (dd) setHushDd(dd.dataset.dd || null); // Escape also closes a menu held open by focus
         setOpenDd(null);
       }
     };
@@ -60,11 +81,28 @@ export function Header() {
         setOpenDd(null);
       }
     };
+    // capture phase: PageChrome stops propagation of internal link clicks, so React/bubble handlers never see them
+    const onItemClick = (e: MouseEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (!t?.closest) return;
+      if (t.closest(".tt-dd-t")) {
+        setHushDd(null); // arrow button = deliberate open/close
+        return;
+      }
+      const hit = t.closest(".tt-dd a, .tt-dd .tt-dd-signout");
+      const dd = hit?.closest<HTMLElement>(".tt-dd");
+      if (!hit || !dd) return;
+      setOpenDd(null);
+      setHushDd(dd.dataset.dd || null);
+      (document.activeElement as HTMLElement | null)?.blur?.();
+    };
     document.addEventListener("keydown", onKey);
     document.addEventListener("click", onDocClick);
+    document.addEventListener("click", onItemClick, true);
     return () => {
       document.removeEventListener("keydown", onKey);
       document.removeEventListener("click", onDocClick);
+      document.removeEventListener("click", onItemClick, true);
     };
   }, []);
 
@@ -102,7 +140,7 @@ export function Header() {
             Home
           </Link>
 
-          <div className={`tt-dd${openDd === "svc" ? " tt-open" : ""}`}>
+          <div {...ddProps("svc")}>
             <Link href="/services/" aria-current={isCurrent("/services") ? "page" : undefined}>
               Services
             </Link>
@@ -177,7 +215,7 @@ export function Header() {
             Language AI
           </Link>
 
-          <div className={`tt-dd${openDd === "prd" ? " tt-open" : ""}`}>
+          <div {...ddProps("prd")}>
             <Link href="/products/" aria-current={isCurrent("/products") ? "page" : undefined}>
               Products
             </Link>
@@ -239,7 +277,7 @@ export function Header() {
             About
           </Link>
 
-          <div className={`tt-dd${openDd === "blg" ? " tt-open" : ""}`}>
+          <div {...ddProps("blg")}>
             <Link href="/blog/" aria-current={isCurrent("/blog") ? "page" : undefined}>
               Blog
             </Link>
@@ -291,7 +329,7 @@ export function Header() {
           </Link>
 
           {user ? (
-            <div className={`tt-dd${openDd === "acct" ? " tt-open" : ""}`}>
+            <div {...ddProps("acct")}>
               <Link
                 href="/account/"
                 className="tt-nav-acct"
@@ -336,7 +374,7 @@ export function Header() {
               </div>
             </div>
           ) : (
-            <div className={`tt-dd${openDd === "acct" ? " tt-open" : ""}`}>
+            <div {...ddProps("acct")}>
               <Link
                 href="/login/"
                 className="tt-nav-acct"
