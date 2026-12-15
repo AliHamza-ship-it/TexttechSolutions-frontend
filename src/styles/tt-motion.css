@@ -46,3 +46,37 @@ button.tt-btn{display:inline-flex;align-items:center;justify-content:center;gap:
 button.tt-btn:hover:not(:disabled){background:var(--tt-primary-hover);border-color:var(--tt-primary-hover);transform:translateY(-1px);box-shadow:0 8px 20px rgba(37,99,235,.28)}
 button.tt-btn:active:not(:disabled){transform:none}
 button.tt-btn:focus-visible{outline:3px solid rgba(34,211,238,.55);outline-offset:2px}
+
+/* ===== UI refinements (matches texttechsolutions.com) ===== */
+
+/* 1) navbar logo: the "Ti" mark turns violet on hover (cyan square stays) */
+.tt-logo .tt-lg path{transition:fill .25s var(--tt-ease,ease),color .25s var(--tt-ease,ease)}
+.tt-logo:hover .tt-lg,.tt-logo:focus-visible .tt-lg{color:#333366}
+
+/* 2) hero art + copy react to scroll. PageChrome writes --tt-sp (0 at top → 1 after ~400px, eased,
+      reversible when scrolling back up). Uses the independent translate/rotate/scale properties so the
+      existing float keyframes (transform) keep running untouched. */
+.tt-js:not(.tt-rm) .tt-hero{--tt-sp:0}
+.tt-js:not(.tt-rm) .tt-hero-copy{opacity:calc(1 - var(--tt-sp,0) * .5);filter:blur(calc(var(--tt-sp,0) * 5px));will-change:filter,opacity}
+.tt-js:not(.tt-rm) .tt-hero-vis{translate:0 calc(var(--tt-sp,0) * 26px);will-change:translate}
+.tt-js:not(.tt-rm) .tt-sys .tt-p,.tt-js:not(.tt-rm) .tt-sys>rect,.tt-js:not(.tt-rm) .tt-sys>image{transform-box:fill-box;transform-origin:center}
+.tt-js:not(.tt-rm) .tt-sys .tt-p1{translate:calc(var(--tt-sp,0) * -16px) calc(var(--tt-sp,0) * -12px);rotate:calc(var(--tt-sp,0) * -3deg);scale:calc(1 + var(--tt-sp,0) * .05)}
+.tt-js:not(.tt-rm) .tt-sys .tt-p2{translate:calc(var(--tt-sp,0) * 16px) calc(var(--tt-sp,0) * -14px);rotate:calc(var(--tt-sp,0) * 2.5deg);scale:calc(1 + var(--tt-sp,0) * .05)}
+.tt-js:not(.tt-rm) .tt-sys .tt-p3{translate:calc(var(--tt-sp,0) * -18px) calc(var(--tt-sp,0) * 6px);rotate:calc(var(--tt-sp,0) * 3deg);scale:calc(1 + var(--tt-sp,0) * .05)}
+.tt-js:not(.tt-rm) .tt-sys .tt-p4{translate:calc(var(--tt-sp,0) * 18px) calc(var(--tt-sp,0) * 2px);rotate:calc(var(--tt-sp,0) * -3deg);scale:calc(1 + var(--tt-sp,0) * .05)}
+.tt-js:not(.tt-rm) .tt-sys .tt-p5{translate:calc(var(--tt-sp,0) * 12px) calc(var(--tt-sp,0) * 18px);rotate:calc(var(--tt-sp,0) * 2.5deg);scale:calc(1 + var(--tt-sp,0) * .05)}
+.tt-js:not(.tt-rm) .tt-sys>rect,.tt-js:not(.tt-rm) .tt-sys>image{scale:calc(1 + var(--tt-sp,0) * .06)}
+
+/* 3) newsletter — the form now carries .fluentform, so the white 52px inputs and the blue button
+      rules above apply. Keep the placeholder + disabled states on-brand. */
+.tt-news .fluentform .ff-el-form-control::placeholder{color:#6B7280;opacity:1}
+.tt-news .fluentform .ff-btn-submit{cursor:pointer;display:block}
+.tt-news .fluentform .ff-btn-submit:disabled{opacity:.75;cursor:progress}
+
+/* 4) genie launcher: pink square around it on hover / keyboard focus / while the chat is open */
+.ttb-fab{border-radius:14px;transition:background-color .2s ease,box-shadow .2s ease}
+.ttb-fab:hover,.ttb-fab:focus-visible,.ttb[data-open="1"] .ttb-fab{background:#CA3468;box-shadow:0 10px 26px rgba(202,52,104,.38)}
+
+/* 5) footer logo: light grey-blue like the original */
+.tt-flogo,.tt-footer .tt-flogo{color:#A5B4CC}
+.tt-footer .tt-flogo .tt-lg{height:48px;width:auto}

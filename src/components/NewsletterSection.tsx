@@ -58,7 +58,7 @@ export function NewsletterSection() {
           </div>
 
           <div className="tt-news__form">
-            <form onSubmit={onSubmit} className="frm-fluent-form" noValidate>
+            <form onSubmit={onSubmit} className="frm-fluent-form fluentform" noValidate>
               <div className="ff-el-group">
                 <div className="ff-el-input--label">
                   <label htmlFor="tt-news-fname">First name</label>
@@ -75,7 +75,7 @@ export function NewsletterSection() {
                 </div>
               </div>
 
-              <div className="ff-el-group" style={{ marginTop: 12 }}>
+              <div className="ff-el-group">
                 <div className="ff-el-input--label ff-el-is-required">
                   <label htmlFor="tt-news-email">Email address</label>
                 </div>
@@ -92,7 +92,7 @@ export function NewsletterSection() {
                 </div>
               </div>
 
-              <div className="ff-el-group ff_submit_btn_wrapper" style={{ marginTop: 14 }}>
+              <div className="ff-el-group ff_submit_btn_wrapper">
                 <button
                   type="submit"
                   className="ff-btn ff-btn-submit"

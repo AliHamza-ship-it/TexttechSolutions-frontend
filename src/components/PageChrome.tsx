@@ -163,7 +163,8 @@ export function PageChrome() {
   useEffect(() => {
     const r = root();
     r.classList.add("tt-js");
-    if (r.classList.contains("tt-rm")) {
+    if (r.classList.contains("tt-rm") || r.classList.contains("tt-reload")) {
+      // reduced motion, or the same page reloaded: no veil, just reveal the content
       revealPage();
       return;
     }
@@ -247,6 +248,35 @@ export function PageChrome() {
     return () => document.removeEventListener("click", onClick, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [router]);
+
+  /* hero: art + copy react to scroll (reverses when scrolling back up) */
+  useEffect(() => {
+    const hero = document.querySelector<HTMLElement>("#tt-page .tt-hero");
+    if (!hero || !hero.querySelector(".tt-sys") || root().classList.contains("tt-rm")) return; // home hero art only
+    const RANGE = 420; // px of scroll for the full effect
+    let cur = 0;
+    let raf = 0;
+    const target = () => Math.min(1, Math.max(0, window.scrollY / RANGE));
+    const step = () => {
+      raf = 0;
+      const t = target();
+      cur += (t - cur) * 0.16;
+      if (Math.abs(t - cur) < 0.002) cur = t;
+      hero.style.setProperty("--tt-sp", cur.toFixed(4));
+      if (cur !== t) raf = requestAnimationFrame(step);
+    };
+    const kick = () => {
+      if (!raf) raf = requestAnimationFrame(step);
+    };
+    cur = target();
+    hero.style.setProperty("--tt-sp", cur.toFixed(4));
+    window.addEventListener("scroll", kick, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", kick);
+      if (raf) cancelAnimationFrame(raf);
+      hero.style.removeProperty("--tt-sp");
+    };
+  }, [pathname]);
 
   /* scroll progress line */
   useEffect(() => {

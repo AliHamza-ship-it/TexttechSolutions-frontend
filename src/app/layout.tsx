@@ -34,8 +34,9 @@ export const metadata: Metadata = {
   },
 };
 
-// Runs before first paint: marks the page as JS-enabled and shows the logo veil immediately.
-const BOOT = `(function(){var r=document.documentElement;r.classList.add('tt-js');try{if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){r.classList.add('tt-rm');return}}catch(e){}r.classList.add('tt-first')})();`;
+// Runs before first paint: marks the page as JS-enabled and shows the logo veil immediately
+// (except on a plain reload of the same page — the veil is only for moving between pages).
+const BOOT = `(function(){var r=document.documentElement;r.classList.add('tt-js');try{if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){r.classList.add('tt-rm');return}}catch(e){}var n=performance.getEntriesByType&&performance.getEntriesByType('navigation')[0];if(n&&n.type==='reload'){r.classList.add('tt-reload');return}r.classList.add('tt-first')})();`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
