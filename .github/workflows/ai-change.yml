@@ -1,13 +1,29 @@
+# ClickUp ticket -> Groq edits src/ -> checks -> pull request.
+# Started by the backend through GitHub `repository_dispatch` (event type: clickup-change-request),
+# or by hand: Actions -> "AI change request" -> Run workflow.
+#
+# Needed in this repo (Settings -> Secrets and variables -> Actions):
+#   Secret   GROQ_API_KEY            your Groq key (console.groq.com -> API Keys)
+#   Secret   BACKEND_CALLBACK_SECRET same value as CI_CALLBACK_SECRET on the backend
+#   Variable BACKEND_URL             https://YOUR-BACKEND  (no trailing slash)
+# Optional variables: GROQ_MODEL (default openai/gpt-oss-120b), GROQ_TPM_LIMIT (0 on a paid plan), AI_CONTEXT_CHARS.
+# Also: Settings -> Actions -> General -> "Allow GitHub Actions to create and approve pull requests".
 name: AI change request
-# Triggered by the backend when a ClickUp ticket in "Website Change Requests" is moved to "APPROVED FOR AI".
+
 on:
   repository_dispatch:
     types: [clickup-change-request]
   workflow_dispatch:
     inputs:
-      task_id: { description: "ClickUp task id", required: true }
-      name: { description: "Short title", required: true }
-      description: { description: "What to change", required: true }
+      task_id:
+        description: ClickUp task id (letters and digits only)
+        required: true
+      name:
+        description: Ticket title
+        required: true
+      description:
+        description: Ticket body (what to change, on which page)
+        required: true
 
 permissions:
   contents: read
@@ -18,90 +34,116 @@ concurrency:
 
 env:
   TASK_ID: ${{ github.event.client_payload.task_id || inputs.task_id }}
-  TASK_NAME: ${{ github.event.client_payload.name || inputs.name }}
-  TASK_DESC: ${{ github.event.client_payload.description || inputs.description }}
-  TASK_URL: ${{ github.event.client_payload.url || '' }}
-  AI_TOOL: ${{ vars.AI_TOOL || 'gemini' }}
 
 jobs:
-  # JOB 1: the AI edits code. Read-only token. The only secret it can see is its own API key.
+  # The AI step runs here with a READ-ONLY token. It never gets permission to push.
   edit:
+    name: edit
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 20
     outputs:
-      changed: ${{ steps.diff.outputs.changed }}
+      changed: ${{ steps.verify.outputs.changed }}
+      task_id: ${{ steps.ticket.outputs.task_id }}
+      note: ${{ steps.note.outputs.note }}
     steps:
-      - name: Validate task id
-        run: |
-          [[ "$TASK_ID" =~ ^[A-Za-z0-9]{3,20}$ ]] || { echo "Bad task id"; exit 1; }
-
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 20
           cache: npm
 
-      - run: npm ci
+      - name: Validate the ticket id
+        id: ticket
+        run: |
+          if ! [[ "$TASK_ID" =~ ^[A-Za-z0-9]{1,20}$ ]]; then
+            echo "::error::The ticket id is missing or has unexpected characters."
+            exit 1
+          fi
+          echo "task_id=$TASK_ID" >> "$GITHUB_OUTPUT"
+
+      - name: Run npm ci
+        run: npm ci
 
       - name: Write the ticket to a file (never interpolated into a shell command)
+        env:
+          TICKET_NAME: ${{ github.event.client_payload.name || inputs.name }}
+          TICKET_BODY: ${{ github.event.client_payload.description || inputs.description }}
         run: |
           mkdir -p .github/ai
           {
-            printf '# %s\n\n' "$TASK_NAME"
-            printf '%s\n' "$TASK_DESC"
+            printf '# %s\n\n' "$TICKET_NAME"
+            printf '%s\n' "$TICKET_BODY"
           } > .github/ai/request.md
 
-      - name: Run Gemini CLI
-        if: env.AI_TOOL == 'gemini'
+      - name: Run Groq editor
+        id: groq
         env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          # Gemini CLI refuses to run unattended in a folder it does not "trust" (exit code 55). This folder is
-          # our own checked-out repo; the ticket text is only ever read as data from .github/ai/request.md.
-          GEMINI_CLI_TRUST_WORKSPACE: "true"
-        run: |
-          npx --yes @google/gemini-cli@latest --yolo --prompt "$(cat .github/ai/PROMPT.md)"
-
-      - name: Run Codex CLI
-        if: env.AI_TOOL == 'codex'
-        env:
-          CODEX_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-        run: |
-          npx --yes @openai/codex@latest exec --full-auto "$(cat .github/ai/PROMPT.md)"
-
-      - name: Reject any change outside the allowed folders
-        id: diff
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GROQ_MODEL: ${{ vars.GROQ_MODEL }}
+          GROQ_TPM_LIMIT: ${{ vars.GROQ_TPM_LIMIT }}
+          AI_CONTEXT_CHARS: ${{ vars.AI_CONTEXT_CHARS }}
         run: |
           set +e
-          scripts/check-ai-diff.sh
-          code=$?
+          node scripts/ai-edit.mjs
+          rc=$?
           set -e
-          if [ "$code" = 3 ]; then echo "changed=false" >> "$GITHUB_OUTPUT"; exit 0; fi
-          if [ "$code" != 0 ]; then exit "$code"; fi
-          echo "changed=true" >> "$GITHUB_OUTPUT"
-          git add -A src public .github/ai/result.md 2>/dev/null || true
-          git diff --cached --binary -- src public > ai.patch
-          [ -s ai.patch ]
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+          # 0 = files changed, 3 = nothing to change / blocked, anything else = real failure
+          if [ "$rc" -ne 0 ] && [ "$rc" -ne 3 ]; then exit "$rc"; fi
+
+      # `bash scripts/...` on purpose: it works even when the file is not marked executable
+      # (Windows commits it as 100644, which made the old step fail with "Permission denied", exit 126).
+      - name: Reject any change outside the allowed folders
+        id: verify
+        run: |
+          set +e
+          bash scripts/check-ai-diff.sh
+          rc=$?
+          set -e
+          case "$rc" in
+            0) echo "changed=true"  >> "$GITHUB_OUTPUT" ;;
+            3) echo "changed=false" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::The AI touched files outside the allowed folders. Nothing was published."; exit 1 ;;
+          esac
 
       - name: Typecheck the AI's change
-        if: steps.diff.outputs.changed == 'true'
-        run: npm run typecheck
+        if: steps.verify.outputs.changed == 'true'
+        run: |
+          [ -f next-env.d.ts ] || printf '/// <reference types="next" />\n/// <reference types="next/image-types/global" />\n' > next-env.d.ts
+          npm run typecheck
+
+      - name: Package the change
+        if: steps.verify.outputs.changed == 'true'
+        run: |
+          git add -A
+          git diff --cached --binary > ai.patch
+          test -s ai.patch
+          cp .github/ai/result.md ai-result.md   # hidden folders are not uploaded as artifacts
+
+      - name: Collect the AI note
+        id: note
+        if: always()
+        run: |
+          note=""
+          if [ -f .github/ai/result.md ]; then note=$(head -c 300 .github/ai/result.md | tr '\r\n\t' '   ' | tr -d '\000-\037'); fi
+          echo "note=$note" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@v4
-        if: steps.diff.outputs.changed == 'true'
+        if: steps.verify.outputs.changed == 'true'
         with:
-          name: ai-patch
+          name: ai-change
           path: |
             ai.patch
-            .github/ai/result.md
-          if-no-files-found: warn
-          include-hidden-files: true
+            ai-result.md
+          if-no-files-found: error
+          retention-days: 7
 
-  # JOB 2: branch + pull request. Has write access but never runs the AI or any AI-written code.
+  # Only this job can push and open the pull request, and it never runs the AI.
   open-pr:
+    name: open-pr
     needs: edit
     if: needs.edit.outputs.changed == 'true'
     runs-on: ubuntu-latest
@@ -111,57 +153,85 @@ jobs:
       pull-requests: write
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/download-artifact@v4
         with:
-          name: ai-patch
-          path: artifact
+          name: ai-change
 
-      - name: Create branch, apply patch, open PR
+      - name: Commit the change on a new branch
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TASK_ID: ${{ needs.edit.outputs.task_id }}
+          TICKET_NAME: ${{ github.event.client_payload.name || inputs.name }}
+        run: |
+          branch="ai/clickup-${TASK_ID}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$branch"
+          git apply --index ai.patch
+          printf 'AI: %s\n\nClickUp ticket %s\n' "${TICKET_NAME:0:200}" "$TASK_ID" > "$RUNNER_TEMP/commit-msg.txt"
+          git commit -q -F "$RUNNER_TEMP/commit-msg.txt"
+          git push --force origin "$branch"
+          echo "BRANCH=$branch" >> "$GITHUB_ENV"
+
+      - name: Open (or reuse) the pull request
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          TICKET_NAME: ${{ github.event.client_payload.name || inputs.name }}
+          TICKET_URL: ${{ github.event.client_payload.url }}
+        run: |
+          existing=$(gh pr list --head "$BRANCH" --state open --json url --jq '.[0].url // empty')
+          if [ -n "$existing" ]; then
+            pr_url="$existing"
+          else
+            {
+              printf 'Automated change from ClickUp ticket: %s\n\n' "${TICKET_URL:-$TASK_ID}"
+              cat ai-result.md
+              printf '\n\n---\nNothing is live until you merge. Open the Vercel preview from the comment below and check the page first.\n'
+            } > "$RUNNER_TEMP/pr-body.md"
+            pr_url=$(gh pr create --base "$DEFAULT_BRANCH" --head "$BRANCH" --title "AI: ${TICKET_NAME:0:200}" --body-file "$RUNNER_TEMP/pr-body.md")
+          fi
+          echo "pr_url=$pr_url" >> "$GITHUB_OUTPUT"
+
+      - name: Tell ClickUp the pull request is ready
+        env:
+          TASK_ID: ${{ needs.edit.outputs.task_id }}
+          STAGE: pr_opened
+          PR_URL: ${{ steps.pr.outputs.pr_url }}
           BACKEND_URL: ${{ vars.BACKEND_URL }}
           BACKEND_CALLBACK_SECRET: ${{ secrets.BACKEND_CALLBACK_SECRET }}
-        run: |
-          set -euo pipefail
-          BRANCH="ai/clickup-${TASK_ID}"
-          git config user.name "texttech-ai[bot]"
-          git config user.email "ai-bot@users.noreply.github.com"
-          git checkout -B "$BRANCH"
-          git apply --index artifact/ai.patch
-          # Re-check the paths on the exact patch we are about to commit.
-          if git diff --cached --name-only | grep -Ev '^(src/|public/)' | grep -q .; then echo "Patch touches blocked paths"; exit 1; fi
-          if git diff --cached --name-only | grep -E '^(src/app/api/|src/lib/auth|src/lib/bff|src/app/admin/|src/app/(login|register|verify-email|reset-password|forgot-password|account)/|src/components/ChangeRequestsPanel)' | grep -q .; then echo "Patch touches blocked paths"; exit 1; fi
-          git commit -m "AI: ${TASK_NAME}" -m "ClickUp: ${TASK_URL}"
-          git push --force-with-lease origin "$BRANCH"
+        run: bash scripts/ci-callback.sh
 
-          SUMMARY="$(cat artifact/.github/ai/result.md 2>/dev/null || echo 'No summary written.')"
-          BODY="$(printf 'ClickUp ticket: %s\n\n### What the AI says it changed\n%s\n\n> Generated by %s. Review the diff and the Vercel preview before merging.\n' "$TASK_URL" "$SUMMARY" "$AI_TOOL")"
-          PR_URL="$(gh pr list --head "$BRANCH" --json url --jq '.[0].url' || true)"
-          if [ -z "$PR_URL" ]; then
-            PR_URL="$(gh pr create --base main --head "$BRANCH" --title "AI: ${TASK_NAME}" --body "$BODY")"
-          fi
-          echo "PR: $PR_URL"
-          if [ -n "${BACKEND_URL:-}" ]; then
-            curl -fsS -X POST "$BACKEND_URL/api/v1/integrations/clickup/ci-callback" \
-              -H "Content-Type: application/json" -H "X-Callback-Secret: $BACKEND_CALLBACK_SECRET" \
-              --data "$(jq -n --arg t "$TASK_ID" --arg u "$PR_URL" '{task_id:$t,stage:"pr_opened",pr_url:$u}')" || true
-          fi
+  report-no-change:
+    name: report-no-change
+    needs: edit
+    if: needs.edit.result == 'success' && needs.edit.outputs.changed == 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tell ClickUp the AI made no change
+        env:
+          STAGE: no_change
+          MESSAGE: ${{ needs.edit.outputs.note }}
+          BACKEND_URL: ${{ vars.BACKEND_URL }}
+          BACKEND_CALLBACK_SECRET: ${{ secrets.BACKEND_CALLBACK_SECRET }}
+        run: bash scripts/ci-callback.sh
 
   report-failure:
+    name: report-failure
     needs: [edit, open-pr]
-    if: always() && (needs.edit.result == 'failure' || needs.open-pr.result == 'failure' || needs.edit.outputs.changed == 'false')
+    if: always() && (needs.edit.result == 'failure' || needs.open-pr.result == 'failure')
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
-      - name: Tell ClickUp
+      - uses: actions/checkout@v4
+      - name: Tell ClickUp the run failed
         env:
+          STAGE: failed
+          PR_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          MESSAGE: ${{ needs.edit.outputs.note }}
           BACKEND_URL: ${{ vars.BACKEND_URL }}
           BACKEND_CALLBACK_SECRET: ${{ secrets.BACKEND_CALLBACK_SECRET }}
-          EDIT_RESULT: ${{ needs.edit.result }}
-          CHANGED: ${{ needs.edit.outputs.changed }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          [ -n "${BACKEND_URL:-}" ] || exit 0
-          if [ "$EDIT_RESULT" = "success" ] && [ "$CHANGED" = "false" ]; then STAGE=no_change; MSG="The AI finished but changed nothing."; else STAGE=failed; MSG="See the workflow run."; fi
-          curl -fsS -X POST "$BACKEND_URL/api/v1/integrations/clickup/ci-callback" \
-            -H "Content-Type: application/json" -H "X-Callback-Secret: $BACKEND_CALLBACK_SECRET" \
-            --data "$(jq -n --arg t "$TASK_ID" --arg s "$STAGE" --arg m "$MSG" --arg u "$RUN_URL" '{task_id:$t,stage:$s,message:$m,pr_url:$u}')" || true
+        run: bash scripts/ci-callback.sh

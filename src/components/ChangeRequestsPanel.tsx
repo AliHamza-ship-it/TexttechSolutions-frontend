@@ -170,7 +170,7 @@ export default function ChangeRequestsPanel() {
       {draft && (
         <div className="tt-card" style={{ padding: 16 }}>
           <p className="tt-eb" style={{ color: "var(--tt-primary)", marginBottom: 8 }}>
-            Ticket draft {draft.source === "gemini" ? "(written by AI, edit freely)" : "(template, edit freely)"}
+            Ticket draft {draft.source && draft.source !== "template" ? "(written by AI, edit freely)" : "(template, edit freely)"}
           </p>
           <div className="tt-field">
             <label htmlFor="cr-title">Title</label>
