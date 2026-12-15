@@ -117,9 +117,7 @@ export function Footer() {
           </div>
         </div>
 
-        <div className="tt-footer__bar">
-          <span>&copy; <span>{year}</span> Text Tech Ai innovations. All rights reserved.</span>
-          <nav aria-label="Legal">
+        <div className="tt-footer__bar"><span style={{color:"#C2A384"}}>&copy; <span>{year}</span> Text Tech Ai innovations. All rights reserved.</span><nav aria-label="Legal">
             <Link href="/privacy-policy/">Privacy Policy</Link>
             <Link href="/terms/">Terms of Use</Link>
             <Link href="/login/">Client Portal</Link>
