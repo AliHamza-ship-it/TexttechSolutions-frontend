@@ -282,7 +282,7 @@ export default function AdminDashboardPage() {
           <div className="tt-table-wrap">
             <table className="tt-table">
               <thead>
-                <tr><th>Recipient</th><th>Subject</th><th>Template</th><th>Status</th></tr>
+                <tr><th>Recipient</th><th>Subject</th><th>Template</th><th>Status</th><th>Reason</th></tr>
               </thead>
               <tbody>
                 {emailLogs.map((l: any, idx) => (
@@ -291,6 +291,9 @@ export default function AdminDashboardPage() {
                     <td>{l.subject}</td>
                     <td>{l.template_name}</td>
                     <td><strong>{l.status}</strong></td>
+                    <td style={{ maxWidth: 380, fontSize: 12, lineHeight: 1.45, whiteSpace: "normal", wordBreak: "break-word" }}>
+                      {l.status === "sent" ? "—" : l.error_message || (l.status === "queued" ? "SMTP is not configured, so nothing was sent" : "—")}
+                    </td>
                   </tr>
                 ))}
               </tbody>
