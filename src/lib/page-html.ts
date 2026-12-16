@@ -25,10 +25,24 @@ function findDivEnd(html: string, openIdx: number): number {
   return -1;
 }
 
+/** Index of the closing tag that matches the <tag ...> (div or section) starting at `openIdx`. */
+function findTagEnd(html: string, openIdx: number, tag: string): number {
+  if (tag === "div") return findDivEnd(html, openIdx);
+  const re = new RegExp(`<(\\/?)${tag}\\b[^>]*>`, "g");
+  re.lastIndex = openIdx;
+  let depth = 0;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(html))) {
+    depth += m[1] ? -1 : 1;
+    if (depth === 0) return m.index;
+  }
+  return -1;
+}
+
 function addClassToTagAt(html: string, tagIdx: number, cls: string): string {
   const end = html.indexOf(">", tagIdx);
   const tag = html.slice(tagIdx, end + 1);
-  const next = /class="/.test(tag) ? tag.replace(/class="/, `class="${cls} `) : tag.replace(/^<div/, `<div class="${cls}"`);
+  const next = /class="/.test(tag) ? tag.replace(/class="/, `class="${cls} `) : tag.replace(/^<(div|section)/, `<$1 class="${cls}"`);
   return html.slice(0, tagIdx) + next + html.slice(end + 1);
 }
 
@@ -53,14 +67,16 @@ export function getPageHtml(slug: PageSlug): string {
   const artKey = HERO_ART_MAP[slug];
   if (artKey) {
     const svg = renderHeroArtSvg(artKey);
-    const heroMatch = /<div[^>]*class="[^"]*\btt-page-hero\b[^"]*"[^>]*>/.exec(html);
+    // Page heroes are either an Elementor <div> or a raw <section> (e.g. Start a Project).
+    const heroMatch = /<(div|section)[^>]*class="[^"]*\btt-page-hero\b[^"]*"[^>]*>/.exec(html);
     if (svg && heroMatch) {
-      const heroEnd = findDivEnd(html, heroMatch.index);
+      const heroEnd = findTagEnd(html, heroMatch.index, heroMatch[1]);
       const innerRe = /<div[^>]*class="[^"]*\b(?:e-con-inner|tt-raw__in)\b[^"]*"[^>]*>/g;
       innerRe.lastIndex = heroMatch.index + heroMatch[0].length;
       const inner = innerRe.exec(html);
-      const hostIdx = inner && inner.index < heroEnd ? inner.index : heroMatch.index;
-      const hostEnd = findDivEnd(html, hostIdx);
+      const useInner = !!inner && inner.index < heroEnd;
+      const hostIdx = useInner && inner ? inner.index : heroMatch.index;
+      const hostEnd = useInner ? findDivEnd(html, hostIdx) : findTagEnd(html, hostIdx, heroMatch[1]);
       if (hostEnd > 0) {
         const art = `<div class="tt-ha tt-ha--${artKey}" aria-hidden="true">${svg}</div>`;
         html = html.slice(0, hostEnd) + art + html.slice(hostEnd);

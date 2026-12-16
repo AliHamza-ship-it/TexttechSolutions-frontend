@@ -1,3 +1,5 @@
 @import "tailwindcss";
 @import "../styles/tt-design-system.css";
 @import "../styles/tt-motion.css";
+@import "../styles/tt-start-page.css";
+@import "../styles/tt-responsive.css";

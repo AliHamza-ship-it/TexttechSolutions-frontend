@@ -1,0 +1,97 @@
+/* =====================================================================
+   Site-wide responsive layer
+   Loaded last (see globals.css). Only fixes layout at specific screen sizes:
+   phones (320–480), large phones / small tablets (481–767), tablets and
+   iPads (768–1024), small laptops / Chromebooks (1025–1366), MacBooks and
+   large laptops (1367–1920) and wide desktops (1921+).
+   It changes no colours, copy, behaviour or markup.
+   ===================================================================== */
+
+/* ---------- Global safety nets (all sizes) ---------- */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+img,video,iframe{max-width:100%}
+h1,h2,h3,h4{overflow-wrap:break-word}
+#tt-page{min-width:0}
+/* grid/flex children may shrink below their content width instead of pushing the page sideways */
+.tt-raw__in>*,.tt-dash__main,.tt-dash__kpis>div{min-width:0}
+
+/* ---------- Header / mobile menu ---------- */
+@media (max-width:1100px){
+  /* menu panel scrolls inside the screen on short phones and landscape tablets */
+  .tt-nav{max-height:calc(100vh - 68px);max-height:calc(100dvh - 68px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+}
+@media (max-width:380px){
+  .tt-header__in{padding:0 14px;gap:10px}
+  .tt-logo .tt-lg{height:30px}
+  .tt-logo .tt-wordmark{font-size:13px;margin-left:6px}
+}
+@media (max-width:330px){
+  .tt-logo .tt-wordmark{display:none!important}
+}
+
+/* ---------- Products grid (home + products page) ---------- */
+/* a later rule forced two columns at every size; give phones one column */
+@media (max-width:640px){
+  .tt-prods{grid-template-columns:minmax(0,1fr)!important}
+}
+
+/* ---------- Services: dashboard mock-up ---------- */
+@media (max-width:480px){
+  .tt-dash{grid-template-columns:44px minmax(0,1fr)}
+  .tt-dash__side{padding:14px 8px}
+  .tt-dash__main{padding:14px}
+  .tt-dash__kpis{gap:6px}
+  .tt-dash__kpis div{padding:8px}
+}
+
+/* ---------- MartBook Ledger page ---------- */
+/* its grids are inline-styled, so the stylesheet's own breakpoint never applied */
+@media (max-width:900px){
+  .mb-g2,.mb-g3{grid-template-columns:minmax(0,1fr)!important;gap:24px!important}
+  .mb-list.mb-g2{gap:4px!important}
+}
+/* comparison table scrolls sideways inside its own box instead of the whole page */
+@media (max-width:767px){
+  .mb-table{display:block;width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;font-size:14px}
+  .mb-table th,.mb-table td{min-width:132px}
+  .mb-table th:first-child,.mb-table td:first-child{min-width:120px}
+}
+
+/* ---------- Generic tables anywhere in page content ---------- */
+@media (max-width:767px){
+  #tt-page table:not(.mb-table){display:block;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .tt-prose table{display:block;max-width:100%;overflow-x:auto}
+}
+
+/* ---------- Forms: no iOS zoom-in on focus, comfortable tap targets ---------- */
+@media (max-width:767px){
+  .tt-field input,.tt-field select,.tt-field textarea{font-size:16px}
+}
+
+/* ---------- Page heroes ---------- */
+@media (max-width:480px){
+  .tt-raw.tt-page-hero{padding-top:112px;padding-bottom:48px}
+  .tt-raw h1.tt-ph{font-size:clamp(30px,8.6vw,36px);max-width:none}
+  .tt-raw .tt-ld{font-size:16px}
+  .tt-chips{gap:6px}
+  .tt-chip{font-size:12.5px;padding:7px 11px}
+}
+/* landscape phones: short screens, keep heroes from eating the whole viewport */
+@media (max-height:500px) and (orientation:landscape) and (max-width:1100px){
+  .tt-raw.tt-page-hero{padding-top:100px;padding-bottom:40px}
+}
+
+/* ---------- Floating buttons respect phone notches / home bar ---------- */
+@supports (bottom:env(safe-area-inset-bottom)){
+  .tt-wa-float{bottom:calc(20px + env(safe-area-inset-bottom))}
+}
+
+/* ---------- MartBook Ledger hero: stack text above the screenshot on tablets/phones ---------- */
+@media (max-width:900px){
+  .mb-hero>.mb-raw__in{grid-template-columns:minmax(0,1fr);gap:36px}
+  .mb-h1{max-width:20ch}
+}
+@media (max-width:480px){
+  .mb-h1{font-size:clamp(30px,8.6vw,36px)}
+  .mb-raw{padding-left:16px;padding-right:16px}
+}

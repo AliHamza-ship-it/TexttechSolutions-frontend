@@ -162,13 +162,12 @@ export function ProjectForm() {
       email: "",
       city: "",
       contact_pref: "WhatsApp",
-      consent_accepted: true,
+      consent_accepted: false,
       website_hp: "",
     },
   });
 
   const selectedServices = watch("services") || [];
-  const enquiryType = watch("enquiry_type");
 
   function toggleService(label: string) {
     const exists = selectedServices.includes(label);
@@ -194,37 +193,38 @@ export function ProjectForm() {
     reset();
   }
 
+  const req = <span className="tt-req" aria-hidden="true">*</span>;
+
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="tt-fgrid" noValidate>
-      <input type="text" tabIndex={-1} autoComplete="off" style={{ position: "absolute", left: -9999 }} {...register("website_hp")} />
-      <div className="tt-ff-step"><span>1</span> What brings you here?</div>
-      <div className="tt-fgrid">
-        {ENQUIRY_TYPES.map((opt) => (
-          <label key={opt} style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 14.5, cursor: "pointer" }}>
-            <input type="radio" value={opt} {...register("enquiry_type")} style={{ width: "auto" }} />
-            <span>{opt}</span>
-          </label>
-        ))}
+    <form onSubmit={handleSubmit(onSubmit)} className="tt-pf" noValidate aria-label="Start a project / order details">
+      <input type="text" tabIndex={-1} autoComplete="off" aria-hidden="true" style={{ position: "absolute", left: -9999 }} {...register("website_hp")} />
+
+      {/* 1. What is this about? */}
+      <p className="tt-pf-step"><span>1</span>What is this about?</p>
+
+      <div className="tt-pf-field" role="radiogroup" aria-labelledby="p-type-l">
+        <span className="tt-pf-label" id="p-type-l">I would like to {req}</span>
+        <div className="tt-pf-opts">
+          {ENQUIRY_TYPES.map((opt, i) => (
+            <label key={opt} className="tt-pf-opt" htmlFor={`p-type-${i}`}>
+              <input id={`p-type-${i}`} type="radio" value={opt} {...register("enquiry_type")} />
+              <span>{opt}</span>
+            </label>
+          ))}
+        </div>
+        {errors.enquiry_type && <span className="tt-err">{errors.enquiry_type.message}</span>}
       </div>
 
-      {enquiryType.includes("order") && (
-        <div className="tt-field">
-          <label htmlFor="p-ref">Order or project reference</label>
-          <input id="p-ref" type="text" placeholder="Invoice number or project name" {...register("order_ref")} />
-        </div>
-      )}
-
-      <div className="tt-ff-step"><span>2</span> Scope and requirements</div>
-      <div className="tt-field">
-        <label>Services you are interested in</label>
-        <div className="tt-fgrid tt-fgrid--2">
-          {SERVICE_CHOICES.map((svc) => (
-            <label key={svc} style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 400, cursor: "pointer" }}>
+      <div className="tt-pf-field" role="group" aria-labelledby="p-svc-l">
+        <span className="tt-pf-label" id="p-svc-l">Services you are interested in</span>
+        <div className="tt-pf-opts">
+          {SERVICE_CHOICES.map((svc, i) => (
+            <label key={svc} className="tt-pf-opt" htmlFor={`p-svc-${i}`}>
               <input
+                id={`p-svc-${i}`}
                 type="checkbox"
                 checked={selectedServices.includes(svc)}
                 onChange={() => toggleService(svc)}
-                style={{ width: "auto" }}
               />
               <span>{svc}</span>
             </label>
@@ -232,97 +232,112 @@ export function ProjectForm() {
         </div>
       </div>
 
-      <div className="tt-field">
-        <label htmlFor="p-details">Project details *</label>
+      <div className="tt-pf-field">
+        <label className="tt-pf-label" htmlFor="p-ref">Order or project reference</label>
+        <input id="p-ref" type="text" placeholder="Only for existing orders, e.g. invoice number or project name" {...register("order_ref")} />
+      </div>
+
+      {/* 2. Tell us about the project */}
+      <p className="tt-pf-step"><span>2</span>Tell us about the project</p>
+
+      <div className="tt-pf-field">
+        <label className="tt-pf-label" htmlFor="p-details">Project details {req}</label>
         <textarea
           id="p-details"
-          rows={5}
-          placeholder="Tell us about your business, what problem you want solved, or key features you need."
+          rows={4}
+          placeholder="What do you want to build or improve? Who is it for? What do you use today?"
+          aria-required="true"
           {...register("project_details")}
         />
         {errors.project_details && <span className="tt-err">{errors.project_details.message}</span>}
       </div>
 
-      <div className="tt-fgrid tt-fgrid--2">
-        <div className="tt-field">
-          <label htmlFor="p-budget">Estimated budget</label>
-          <select id="p-budget" {...register("budget")}>
-            <option value="">Optional</option>
-            <option value="Under PKR 50,000">Under PKR 50,000</option>
-            <option value="PKR 50,000 to 150,000">PKR 50,000 to 150,000</option>
-            <option value="PKR 150,000 to 500,000">PKR 150,000 to 500,000</option>
-            <option value="Above PKR 500,000">Above PKR 500,000</option>
-            <option value="International project (USD)">International project (USD)</option>
-            <option value="Not sure yet">Not sure yet</option>
-          </select>
-        </div>
-        <div className="tt-field">
-          <label htmlFor="p-timeline">Preferred timeline</label>
-          <select id="p-timeline" {...register("timeline")}>
-            <option value="">Optional</option>
-            <option value="As soon as possible">As soon as possible</option>
-            <option value="Within 1 month">Within 1 month</option>
-            <option value="1 to 3 months">1 to 3 months</option>
-            <option value="Flexible">Flexible</option>
-          </select>
+      <div className="tt-pf-field">
+        <label className="tt-pf-label" htmlFor="p-budget">Estimated budget</label>
+        <select id="p-budget" {...register("budget")}>
+          <option value="">Optional</option>
+          <option value="Under PKR 50,000">Under PKR 50,000</option>
+          <option value="PKR 50,000 to 150,000">PKR 50,000 to 150,000</option>
+          <option value="PKR 150,000 to 500,000">PKR 150,000 to 500,000</option>
+          <option value="Above PKR 500,000">Above PKR 500,000</option>
+          <option value="International project (USD)">International project (USD)</option>
+          <option value="Not sure yet">Not sure yet</option>
+        </select>
+      </div>
+
+      <div className="tt-pf-field">
+        <label className="tt-pf-label" htmlFor="p-timeline">Preferred timeline</label>
+        <select id="p-timeline" {...register("timeline")}>
+          <option value="">Optional</option>
+          <option value="As soon as possible">As soon as possible</option>
+          <option value="Within 1 month">Within 1 month</option>
+          <option value="1 to 3 months">1 to 3 months</option>
+          <option value="Flexible">Flexible</option>
+        </select>
+      </div>
+
+      <div className="tt-pf-field">
+        <label className="tt-pf-label" htmlFor="p-files">Link to files or references</label>
+        <input id="p-files" type="url" placeholder="Google Drive, Dropbox or website link (optional)" {...register("files_link")} />
+      </div>
+
+      {/* 3. How can we reach you? */}
+      <p className="tt-pf-step"><span>3</span>How can we reach you?</p>
+
+      <div className="tt-pf-field">
+        <label className="tt-pf-label" htmlFor="p-name">Your name {req}</label>
+        <input id="p-name" type="text" autoComplete="name" aria-required="true" {...register("full_name")} />
+        {errors.full_name && <span className="tt-err">{errors.full_name.message}</span>}
+      </div>
+
+      <div className="tt-pf-field">
+        <label className="tt-pf-label" htmlFor="p-biz">Business or organization</label>
+        <input id="p-biz" type="text" autoComplete="organization" placeholder="Optional" {...register("business")} />
+      </div>
+
+      <div className="tt-pf-field">
+        <label className="tt-pf-label" htmlFor="p-phone">WhatsApp or phone number {req}</label>
+        <input id="p-phone" type="tel" autoComplete="tel" placeholder="+92 3xx xxxxxxx" aria-required="true" {...register("phone")} />
+        {errors.phone && <span className="tt-err">{errors.phone.message}</span>}
+      </div>
+
+      <div className="tt-pf-field">
+        <label className="tt-pf-label" htmlFor="p-email">Email</label>
+        <input id="p-email" type="email" autoComplete="email" placeholder="Optional" {...register("email")} />
+        {errors.email && <span className="tt-err">{errors.email.message}</span>}
+      </div>
+
+      <div className="tt-pf-field">
+        <label className="tt-pf-label" htmlFor="p-city">City and country</label>
+        <input id="p-city" type="text" placeholder="e.g. Karachi, Pakistan" {...register("city")} />
+      </div>
+
+      <div className="tt-pf-field" role="radiogroup" aria-labelledby="p-pref-l">
+        <span className="tt-pf-label" id="p-pref-l">Best way to reply {req}</span>
+        <div className="tt-pf-opts">
+          {["WhatsApp", "Email", "Phone call"].map((opt, i) => (
+            <label key={opt} className="tt-pf-opt" htmlFor={`p-pref-${i}`}>
+              <input id={`p-pref-${i}`} type="radio" value={opt} {...register("contact_pref")} />
+              <span>{opt}</span>
+            </label>
+          ))}
         </div>
       </div>
 
-      <div className="tt-field">
-        <label htmlFor="p-files">Link to files or references</label>
-        <input id="p-files" type="url" placeholder="Google Drive, Notion, or example link (optional)" {...register("files_link")} />
+      <div className="tt-pf-field">
+        <span className="tt-pf-label">Consent {req}</span>
+        <label className="tt-pf-opt" htmlFor="p-consent">
+          <input id="p-consent" type="checkbox" {...register("consent_accepted")} />
+          <span>I agree that Text Tech Ai innovations may contact me about this enquiry.</span>
+        </label>
+        {errors.consent_accepted && <span className="tt-err">{errors.consent_accepted.message}</span>}
       </div>
 
-      <div className="tt-ff-step"><span>3</span> Your contact details</div>
-      <div className="tt-fgrid tt-fgrid--2">
-        <div className="tt-field">
-          <label htmlFor="p-name">Your name *</label>
-          <input id="p-name" type="text" placeholder="Your full name" {...register("full_name")} />
-          {errors.full_name && <span className="tt-err">{errors.full_name.message}</span>}
-        </div>
-        <div className="tt-field">
-          <label htmlFor="p-biz">Business or organization</label>
-          <input id="p-biz" type="text" placeholder="Optional" {...register("business")} />
-        </div>
+      <div className="tt-pf-submit">
+        <button type="submit" className="tt-btn" disabled={isSubmitting}>
+          {isSubmitting ? "Sending..." : "Send project details"}
+        </button>
       </div>
-
-      <div className="tt-fgrid tt-fgrid--2">
-        <div className="tt-field">
-          <label htmlFor="p-phone">WhatsApp or phone number *</label>
-          <input id="p-phone" type="text" placeholder="+92 3XX XXXXXXX" {...register("phone")} />
-          {errors.phone && <span className="tt-err">{errors.phone.message}</span>}
-        </div>
-        <div className="tt-field">
-          <label htmlFor="p-email">Email</label>
-          <input id="p-email" type="email" placeholder="Optional" {...register("email")} />
-          {errors.email && <span className="tt-err">{errors.email.message}</span>}
-        </div>
-      </div>
-
-      <div className="tt-fgrid tt-fgrid--2">
-        <div className="tt-field">
-          <label htmlFor="p-city">City and country</label>
-          <input id="p-city" type="text" placeholder="e.g. Karachi, Pakistan" {...register("city")} />
-        </div>
-        <div className="tt-field">
-          <label htmlFor="p-pref">Best way to reply</label>
-          <select id="p-pref" {...register("contact_pref")}>
-            <option value="WhatsApp">WhatsApp</option>
-            <option value="Email">Email</option>
-            <option value="Phone call">Phone call</option>
-          </select>
-        </div>
-      </div>
-
-      <label style={{ display: "flex", alignItems: "flex-start", gap: 10, fontSize: 14, color: "#334155", cursor: "pointer" }}>
-        <input type="checkbox" {...register("consent_accepted")} style={{ width: "auto", marginTop: 4 }} />
-        <span>I agree that Text Tech Ai innovations may contact me about this enquiry.</span>
-      </label>
-      {errors.consent_accepted && <span className="tt-err">{errors.consent_accepted.message}</span>}
-
-      <button type="submit" className="tt-btn" disabled={isSubmitting}>
-        {isSubmitting ? "Submitting..." : "Send project request"}
-      </button>
       {serverMsg && (
         <FormMessage msg={serverMsg} />
       )}
