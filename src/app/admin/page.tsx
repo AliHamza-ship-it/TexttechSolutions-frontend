@@ -4,8 +4,19 @@ import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import ChangeRequestsPanel from "@/components/ChangeRequestsPanel";
+import EmailLogsPanel from "@/components/EmailLogsPanel";
 
 type AdminTab = "enquiries" | "changes" | "subscribers" | "users" | "blog" | "emails";
+
+function Pending({ error, label, onRetry }: { error?: string; label: string; onRetry: () => void }) {
+  return error ? (
+    <div className="tt-alert tt-alert--err">
+      {error} <button type="button" className="tt-btn" onClick={onRetry} style={{ marginLeft: 8 }}>Retry</button>
+    </div>
+  ) : (
+    <p role="status" style={{ color: "var(--tt-muted)", padding: "18px 4px" }}>{label}</p>
+  );
+}
 
 export default function AdminDashboardPage() {
   const router = useRouter();
@@ -13,9 +24,9 @@ export default function AdminDashboardPage() {
   const [tab, setTab] = useState<AdminTab>("enquiries");
   const [overview, setOverview] = useState<Record<string, number> | null>(null);
   const [enquiries, setEnquiries] = useState<any>(null);
-  const [subscribers, setSubscribers] = useState<any[]>([]);
-  const [users, setUsers] = useState<any[]>([]);
-  const [emailLogs, setEmailLogs] = useState<any[]>([]);
+  const [subscribers, setSubscribers] = useState<any[] | null>(null);
+  const [users, setUsers] = useState<any[] | null>(null);
+  const [loadErrors, setLoadErrors] = useState<Record<string, string>>({});
   const [blogForm, setBlogForm] = useState({
     slug: "",
     title: "",
@@ -27,19 +38,26 @@ export default function AdminDashboardPage() {
   });
   const [feedback, setFeedback] = useState("");
 
+  // Each part of the dashboard loads on its own and appears as soon as ITS data arrives, instead of the whole page
+  // waiting for the slowest request. Subscribers and users load the first time their tab is opened.
+  async function loadPart(name: string, url: string, apply: (data: any) => void) {
+    try {
+      const res = await fetch(url, { credentials: "include" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      apply(await res.json());
+      setLoadErrors((prev) => (prev[name] ? { ...prev, [name]: "" } : prev));
+    } catch (e: any) {
+      setLoadErrors((prev) => ({ ...prev, [name]: `Could not load this section (${e?.message || "network error"}).` }));
+    }
+  }
+  const loadOverview = () =>
+    loadPart("overview", "/api/proxy/admin/overview", (d) => d?.counts && setOverview(d.counts));
+  const loadEnquiries = () => loadPart("enquiries", "/api/proxy/admin/enquiries", (d) => d && setEnquiries(d));
+  const loadSubscribers = () => loadPart("subscribers", "/api/proxy/admin/subscribers", (d) => Array.isArray(d) && setSubscribers(d));
+  const loadUsers = () => loadPart("users", "/api/proxy/admin/users", (d) => Array.isArray(d) && setUsers(d));
+
   async function loadDashboard() {
-    const [ov, enq, sub, usr, eml] = await Promise.all([
-      fetch("/api/proxy/admin/overview", { credentials: "include" }).then((r) => (r.ok ? r.json() : null)),
-      fetch("/api/proxy/admin/enquiries", { credentials: "include" }).then((r) => (r.ok ? r.json() : null)),
-      fetch("/api/proxy/admin/subscribers", { credentials: "include" }).then((r) => (r.ok ? r.json() : [])),
-      fetch("/api/proxy/admin/users", { credentials: "include" }).then((r) => (r.ok ? r.json() : [])),
-      fetch("/api/proxy/admin/email-logs", { credentials: "include" }).then((r) => (r.ok ? r.json() : [])),
-    ]);
-    if (ov?.counts) setOverview(ov.counts);
-    if (enq) setEnquiries(enq);
-    if (Array.isArray(sub)) setSubscribers(sub);
-    if (Array.isArray(usr)) setUsers(usr);
-    if (Array.isArray(eml)) setEmailLogs(eml);
+    await Promise.all([loadOverview(), loadEnquiries()]);
   }
 
   useEffect(() => {
@@ -52,9 +70,17 @@ export default function AdminDashboardPage() {
         router.replace("/account/");
         return;
       }
-      loadDashboard();
+      loadOverview();
+      loadEnquiries();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, isLoading, router]);
+
+  useEffect(() => {
+    if (tab === "subscribers" && subscribers === null) loadSubscribers();
+    if (tab === "users" && users === null) loadUsers();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab]);
 
   async function updateStatus(kind: string, id: string, status: string) {
     const res = await fetch(`/api/proxy/admin/enquiries/${kind}/${id}`, {
@@ -118,19 +144,29 @@ export default function AdminDashboardPage() {
         <p className="tt-eb" style={{ color: "var(--tt-primary)", marginBottom: 6 }}>RBAC Admin Portal</p>
         <h1>Text Tech Operations Dashboard</h1>
         <p className="tt-auth-sub">
-          Review client enquiries, newsletter subscribers, role assignments, and SMTP delivery logs.
+          Review client enquiries, newsletter subscribers, role assignments, and email delivery logs.
         </p>
 
-        {overview && (
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(160px,1fr))", gap: 12, marginBottom: 24 }}>
-            {Object.entries(overview).map(([k, v]) => (
-              <div key={k} className="tt-card" style={{ padding: 16 }}>
-                <div style={{ fontSize: 12, textTransform: "uppercase", color: "var(--tt-muted)", fontWeight: 600 }}>
-                  {k.replace(/_/g, " ")}
-                </div>
-                <div style={{ font: "800 26px/1.2 var(--tt-display)", color: "var(--tt-ink)", marginTop: 4 }}>{v}</div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(160px,1fr))", gap: 12, marginBottom: 24 }}>
+          {(overview
+            ? Object.entries(overview)
+            : ["contact_enquiries", "project_enquiries", "waitlist_enquiries", "feedback_submissions", "newsletter_subscribers", "users", "blog_posts"].map(
+                (k) => [k, null] as [string, number | null]
+              )
+          ).map(([k, v]) => (
+            <div key={k} className="tt-card" style={{ padding: 16 }}>
+              <div style={{ fontSize: 12, textTransform: "uppercase", color: "var(--tt-muted)", fontWeight: 600 }}>
+                {k.replace(/_/g, " ")}
               </div>
-            ))}
+              <div style={{ font: "800 26px/1.2 var(--tt-display)", color: "var(--tt-ink)", marginTop: 4, minHeight: 31 }}>
+                {v === null ? <span style={{ display: "inline-block", width: 44, height: 22, borderRadius: 6, background: "#E2E8F0" }} aria-label="Loading" /> : v}
+              </div>
+            </div>
+          ))}
+        </div>
+        {loadErrors.overview && (
+          <div className="tt-alert tt-alert--err">
+            {loadErrors.overview} <button type="button" className="tt-btn" onClick={loadOverview} style={{ marginLeft: 8 }}>Retry</button>
           </div>
         )}
 
@@ -154,11 +190,14 @@ export default function AdminDashboardPage() {
                 ? "Users & Roles"
                 : t === "blog"
                 ? "Publish Article"
-                : "SMTP Email Logs"}
+                : "Email Logs"}
             </button>
           ))}
         </div>
 
+        {tab === "enquiries" && !enquiries && (
+          <Pending error={loadErrors.enquiries} label="Loading enquiries…" onRetry={loadEnquiries} />
+        )}
         {tab === "enquiries" && enquiries && (
           <div className="tt-table-wrap">
             <table className="tt-table">
@@ -207,14 +246,17 @@ export default function AdminDashboardPage() {
 
         {tab === "changes" && <ChangeRequestsPanel />}
 
-        {tab === "subscribers" && (
+        {tab === "subscribers" && !subscribers && (
+          <Pending error={loadErrors.subscribers} label="Loading subscribers…" onRetry={loadSubscribers} />
+        )}
+        {tab === "subscribers" && subscribers && (
           <div className="tt-table-wrap">
             <table className="tt-table">
               <thead>
                 <tr><th>Email</th><th>First Name</th><th>Status</th></tr>
               </thead>
               <tbody>
-                {subscribers.map((s: any, idx) => (
+                {subscribers!.map((s: any, idx) => (
                   <tr key={idx}>
                     <td>{s.email}</td>
                     <td>{s.first_name || "—"}</td>
@@ -226,14 +268,17 @@ export default function AdminDashboardPage() {
           </div>
         )}
 
-        {tab === "users" && (
+        {tab === "users" && !users && (
+          <Pending error={loadErrors.users} label="Loading users…" onRetry={loadUsers} />
+        )}
+        {tab === "users" && users && (
           <div className="tt-table-wrap">
             <table className="tt-table">
               <thead>
                 <tr><th>Full Name</th><th>Email</th><th>Role</th></tr>
               </thead>
               <tbody>
-                {users.map((u: any) => (
+                {users!.map((u: any) => (
                   <tr key={u.id}>
                     <td>{u.full_name}</td>
                     <td>{u.email}</td>
@@ -278,28 +323,7 @@ export default function AdminDashboardPage() {
           </form>
         )}
 
-        {tab === "emails" && (
-          <div className="tt-table-wrap">
-            <table className="tt-table">
-              <thead>
-                <tr><th>Recipient</th><th>Subject</th><th>Template</th><th>Status</th><th>Reason</th></tr>
-              </thead>
-              <tbody>
-                {emailLogs.map((l: any, idx) => (
-                  <tr key={idx}>
-                    <td>{l.recipient_email}</td>
-                    <td>{l.subject}</td>
-                    <td>{l.template_name}</td>
-                    <td><strong>{l.status}</strong></td>
-                    <td style={{ maxWidth: 380, fontSize: 12, lineHeight: 1.45, whiteSpace: "normal", wordBreak: "break-word" }}>
-                      {l.status === "sent" ? "—" : l.error_message || (l.status === "queued" ? "SMTP is not configured, so nothing was sent" : "—")}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+        {tab === "emails" && <EmailLogsPanel />}
       </div>
     </main>
   );
